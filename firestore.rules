@@ -1,0 +1,439 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Helper Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 200 && id.matches('^[a-zA-Z0-9_\\-:.]+$');
+    }
+
+    function hasUserProfile() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/system_users/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/system_users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return hasUserProfile() && userProfile().status == 'نشط';
+    }
+
+    function isFundManager() {
+      return hasUserProfile()
+        && userProfile().status == 'نشط'
+        && userProfile().role == 'مدير الصندوق';
+    }
+
+    function isQittaManager() {
+      return hasUserProfile()
+        && userProfile().status == 'نشط'
+        && userProfile().role == 'مسؤول القطات';
+    }
+
+    function isAnyGroupLeader() {
+      return hasUserProfile()
+        && userProfile().status == 'نشط'
+        && userProfile().role == 'رئيس المجموعة';
+    }
+
+    function isGroupLeaderFor(groupId) {
+      return hasUserProfile()
+        && userProfile().status == 'نشط'
+        && userProfile().role == 'رئيس المجموعة'
+        && userProfile().group_id == groupId;
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // ---- Validation Helpers ----
+    function isValidSystemUser(data) {
+      return data.keys().hasAll(['name', 'username', 'role', 'permissions', 'status'])
+        && isValidString(data.name, 120)
+        && isValidString(data.username, 64)
+        && data.role in ['مدير الصندوق', 'رئيس المجموعة', 'مسؤول القطات']
+        && data.status in ['نشط', 'معطل']
+        && data.permissions is list
+        && data.permissions.size() <= 30;
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll(['name'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && (!('description' in data) || isValidString(data.description, 500))
+        && (!('status' in data) || data.status in ['نشط', 'مؤرشفة']);
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['serial', 'name', 'national_id', 'group_id', 'member_status'])
+        && data.serial is number
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.national_id is string && data.national_id.size() > 0 && data.national_id.size() <= 32
+        && data.group_id is string && data.group_id.size() > 0 && data.group_id.size() <= 128
+        && data.member_status in ['نشط', 'موقوف']
+        && (!('birth_date' in data) || isValidString(data.birth_date, 32));
+    }
+
+    function isValidMemberDirectory(data) {
+      return data.keys().hasAll(['name', 'group_id', 'member_status'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.group_id is string && data.group_id.size() > 0 && data.group_id.size() <= 128
+        && data.member_status in ['نشط', 'موقوف'];
+    }
+
+    function isValidYearConfig(data) {
+      return data.keys().hasAll(['year', 'founding_fee', 'monthly_fee', 'months_count'])
+        && data.year is number && data.year >= 1300 && data.year <= 2200
+        && data.founding_fee is number && data.founding_fee >= 0
+        && data.monthly_fee is number && data.monthly_fee >= 0
+        && data.months_count is number && data.months_count >= 1 && data.months_count <= 12
+        && (!('status' in data) || data.status in ['نشطة', 'مغلقة', 'قادمة'])
+        && (!('is_current' in data) || data.is_current is bool)
+        && (!('calendar_type' in data) || data.calendar_type in ['هجري', 'ميلادي']);
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['member_id', 'year'])
+        && isValidString(data.member_id, 128)
+        && data.year is number && data.year >= 1300 && data.year <= 2200;
+    }
+
+    function isValidDue(data) {
+      return data.keys().hasAll(['member_id', 'group_id', 'year', 'type', 'status'])
+        && isValidString(data.member_id, 128)
+        && isValidString(data.group_id, 128)
+        && data.year is number && data.year >= 1300 && data.year <= 2200
+        && data.type in ['founding', 'monthly']
+        && data.status in ['paid', 'overdue', 'partial', 'upcoming']
+        && (!('amount_due_halalas' in data) || (data.amount_due_halalas is number && data.amount_due_halalas >= 0))
+        && (!('amount_paid_halalas' in data) || (data.amount_paid_halalas is number && data.amount_paid_halalas >= 0))
+        && (!('amount_remaining_halalas' in data) || (data.amount_remaining_halalas is number && data.amount_remaining_halalas >= 0));
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['member_id', 'year', 'amount_halalas', 'date'])
+        && isValidString(data.member_id, 128)
+        && data.year is number && data.year >= 1300 && data.year <= 2200
+        && data.amount_halalas is number && data.amount_halalas > 0
+        && isValidString(data.date, 32)
+        && (!('receipt_number' in data) || isValidString(data.receipt_number, 40))
+        && (!('entry_type' in data) || data.entry_type in ['payment', 'reversal'])
+        && (!('is_reversed' in data) || data.is_reversed is bool)
+        && (!('reversal_reason' in data) || isValidString(data.reversal_reason, 500));
+    }
+
+    function isValidQitta(data) {
+      return data.keys().hasAll(['name', 'total_amount_halalas', 'status', 'participants'])
+        && isValidString(data.name, 160)
+        && data.name.size() > 0
+        && data.total_amount_halalas is number
+        && data.total_amount_halalas > 0
+        && data.status in ['قيد التحصيل', 'مكتملة السداد', 'ملغاة', 'مكتملة', 'جديدة']
+        && data.participants is list
+        && data.participants.size() > 0
+        && data.participants.size() <= 300
+        && (!('reason' in data) || isValidString(data.reason, 300))
+        && (!('description' in data) || isValidString(data.description, 1000))
+        && (!('bill_date' in data) || isValidString(data.bill_date, 32))
+        && (!('notes' in data) || isValidString(data.notes, 1000))
+        && (!('distribution_mode' in data) || data.distribution_mode in ['equal', 'custom'])
+        && (!('collected_amount_halalas' in data) || (data.collected_amount_halalas is number && data.collected_amount_halalas >= 0))
+        && (!('remaining_amount_halalas' in data) || (data.remaining_amount_halalas is number && data.remaining_amount_halalas >= 0))
+        && (!('cancellation_reason' in data) || isValidString(data.cancellation_reason, 500));
+    }
+
+    function isValidQittaPayment(data) {
+      return data.keys().hasAll(['receipt_number', 'qitta_id', 'member_id', 'amount_halalas', 'payment_date', 'recorded_by_uid', 'idempotency_key'])
+        && isValidString(data.receipt_number, 40)
+        && data.receipt_number.size() > 0
+        && isValidString(data.qitta_id, 128)
+        && data.qitta_id.size() > 0
+        && isValidString(data.member_id, 128)
+        && data.member_id.size() > 0
+        && data.amount_halalas is number
+        && data.amount_halalas > 0
+        && isValidString(data.payment_date, 32)
+        && data.payment_date.size() > 0
+        && data.recorded_by_uid == request.auth.uid
+        && isValidString(data.idempotency_key, 160)
+        && data.idempotency_key.size() > 0
+        && (!('notes' in data) || isValidString(data.notes, 500))
+        && (!('entry_type' in data) || data.entry_type in ['payment', 'reversal']);
+    }
+
+    function isValidQittaTransaction(data) {
+      return data.keys().hasAll(['type', 'qitta_id', 'idempotency_key', 'performed_by_uid'])
+        && data.type in ['qitta_create', 'qitta_payment']
+        && isValidString(data.qitta_id, 128)
+        && data.qitta_id.size() > 0
+        && isValidString(data.idempotency_key, 160)
+        && data.idempotency_key.size() > 0
+        && data.performed_by_uid == request.auth.uid;
+    }
+
+    function isValidMarriageAid(data) {
+      return data.keys().hasAll(['member_id', 'amount_halalas', 'status'])
+        && isValidString(data.member_id, 128)
+        && data.amount_halalas is number;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['operation_number', 'year', 'title', 'amount_halalas', 'date'])
+        && isValidString(data.operation_number, 64)
+        && data.year is number
+        && isValidString(data.title, 200)
+        && data.amount_halalas is number
+        && isValidString(data.date, 32);
+    }
+
+    function isValidCashTransaction(data) {
+      return data.keys().hasAll(['direction', 'category', 'amount_halalas', 'date', 'year'])
+        && data.direction in ['income', 'expense']
+        && isValidString(data.category, 64)
+        && data.amount_halalas is number
+        && isValidString(data.date, 32)
+        && data.year is number;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipient_user_id', 'type', 'title'])
+        && isValidString(data.recipient_user_id, 128)
+        && isValidString(data.type, 64)
+        && isValidString(data.title, 200);
+    }
+
+    // ---- Connectivity Check Document ----
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---- System Users ----
+    match /system_users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isFundManager());
+      allow list: if isSignedIn() && (
+        isFundManager()
+        || resource.data.firebase_auth_email == request.auth.token.email
+        || (resource.data.username is string && request.auth.token.email == (resource.data.username + '@supervision-fund.local'))
+      );
+      allow create: if isValidId(userId) && isSignedIn() && isValidSystemUser(incoming()) && isFundManager();
+      allow update: if isValidId(userId) && isSignedIn() && isValidSystemUser(incoming()) && (
+        (isFundManager()
+          && !(request.auth.uid == userId && (incoming().role != existing().role || incoming().status != existing().status)))
+        || (request.auth.uid == userId
+            && existing().status == 'نشط'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last_login_at', 'must_change_password', 'password_changed_at', 'password_hash', 'updated_at'])
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().permissions == existing().permissions
+            && incoming().get('group_id', null) == existing().get('group_id', null)
+            && incoming().get('group_name', '') == existing().get('group_name', '')
+            && incoming().get('linked_member_id', null) == existing().get('linked_member_id', null)
+            && incoming().get('linked_member_name', null) == existing().get('linked_member_name', null)
+            && incoming().get('sessions_revoked_at', null) == existing().get('sessions_revoked_at', null))
+      );
+      allow delete: if isValidId(userId) && isFundManager() && request.auth.uid != userId;
+    }
+
+    // ---- Groups ----
+    match /groups/{groupId} {
+      allow get: if isValidId(groupId) && isActiveUser() && (isFundManager() || isGroupLeaderFor(groupId));
+      allow list: if isActiveUser() && (isFundManager() || isGroupLeaderFor(resource.id) || (isAnyGroupLeader() && resource.data.leader_user_id == request.auth.uid));
+      allow create: if isValidId(groupId) && isFundManager() && isValidGroup(incoming());
+      allow update: if isValidId(groupId) && isFundManager() && isValidGroup(incoming());
+      allow delete: if isValidId(groupId) && isFundManager();
+    }
+
+    // ---- Members (Fund Manager + Own Group Leader ONLY; NEVER Qitta Manager) ----
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isActiveUser() && (isFundManager() || isGroupLeaderFor(existing().group_id));
+      allow list: if isActiveUser() && (isFundManager() || isGroupLeaderFor(resource.data.group_id));
+      allow create: if isValidId(memberId) && isFundManager() && isValidMember(incoming());
+      allow update: if isValidId(memberId) && isFundManager() && isValidMember(incoming());
+      allow delete: if isValidId(memberId) && isFundManager();
+    }
+
+    // ---- Member Directory (Restricted projection for Qitta Manager & Group Leaders) ----
+    match /member_directory/{memberId} {
+      allow get: if isValidId(memberId) && isActiveUser() && (isFundManager() || isQittaManager() || isGroupLeaderFor(existing().group_id));
+      allow list: if isActiveUser() && (isFundManager() || isQittaManager() || isGroupLeaderFor(resource.data.group_id));
+      allow create, update: if isValidId(memberId) && isFundManager() && isValidMemberDirectory(incoming());
+      allow delete: if isValidId(memberId) && isFundManager();
+    }
+
+    // ---- Year Configs ----
+    match /year_configs/{yearId} {
+      allow get: if isValidId(yearId) && (isFundManager() || isAnyGroupLeader());
+      allow list: if isFundManager() || isAnyGroupLeader();
+      allow create, update: if isValidId(yearId) && isFundManager() && isValidYearConfig(incoming());
+      allow delete: if isValidId(yearId) && isFundManager();
+    }
+
+    // ---- Member Subscriptions ----
+    match /member_subscriptions/{subId} {
+      allow get: if isValidId(subId) && isActiveUser() && (isFundManager() || isGroupLeaderFor(existing().group_id));
+      allow list: if isActiveUser() && (isFundManager() || isGroupLeaderFor(resource.data.group_id));
+      allow create, update: if isValidId(subId) && isFundManager() && isValidSubscription(incoming());
+      allow delete: if isValidId(subId) && isFundManager();
+    }
+
+    // ---- Dues ----
+    match /dues/{dueId} {
+      allow get: if isValidId(dueId) && isActiveUser() && (isFundManager() || isGroupLeaderFor(existing().group_id));
+      allow list: if isActiveUser() && (isFundManager() || isGroupLeaderFor(resource.data.group_id));
+      allow create, update: if isValidId(dueId) && isFundManager() && isValidDue(incoming());
+      allow delete: if isValidId(dueId) && isFundManager();
+    }
+
+    // ---- Payments ----
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isActiveUser() && (isFundManager() || isGroupLeaderFor(existing().group_id));
+      allow list: if isActiveUser() && (isFundManager() || isGroupLeaderFor(resource.data.group_id));
+      allow create: if isValidId(paymentId) && isFundManager() && isValidPayment(incoming());
+      allow update: if isValidId(paymentId)
+        && isFundManager()
+        && isValidPayment(incoming())
+        && incoming().member_id == existing().member_id
+        && incoming().year == existing().year
+        && incoming().amount_halalas == existing().amount_halalas
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'is_reversed', 'status', 'reversed_at', 'reversed_by_uid',
+              'reversed_by_name', 'reversal_reason', 'reversal_payment_id'
+            ])
+            && incoming().is_reversed == true
+            && incoming().status == 'معكوس'
+            && existing().get('is_reversed', false) == false
+            && existing().get('entry_type', 'payment') != 'reversal'
+          )
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'member_name', 'national_id', 'group_id', 'group_name', 'updated_at'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    // ---- Qittat (Independent Shared Expense Pools — Fund Manager & Qitta Manager ONLY) ----
+    match /qittat/{qittaId} {
+      allow get: if isValidId(qittaId) && isActiveUser() && (isFundManager() || isQittaManager());
+      allow list: if isActiveUser() && (isFundManager() || isQittaManager());
+      allow create: if isValidId(qittaId) && isActiveUser() && (isFundManager() || isQittaManager()) && isValidQitta(incoming());
+      allow update: if isValidId(qittaId) && isActiveUser() && (isFundManager() || isQittaManager()) && isValidQitta(incoming());
+      allow delete: if false;
+    }
+
+    // ---- Qitta Payments (Immutable Independent Ledger — NEVER mixed with Fund Payments/Cash) ----
+    match /qitta_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isActiveUser() && (isFundManager() || isQittaManager());
+      allow list: if isActiveUser() && (isFundManager() || isQittaManager());
+      allow create: if isValidId(paymentId) && isActiveUser() && (isFundManager() || isQittaManager()) && isValidQittaPayment(incoming());
+      allow update, delete: if false;
+    }
+
+    // ---- Qitta Transactions (Idempotency Locks for Qittat Operations) ----
+    match /qitta_transactions/{txId} {
+      allow get: if isValidId(txId) && isActiveUser() && (isFundManager() || isQittaManager());
+      allow list: if isActiveUser() && (isFundManager() || isQittaManager());
+      allow create: if isValidId(txId) && isActiveUser() && (isFundManager() || isQittaManager()) && isValidQittaTransaction(incoming());
+      allow update, delete: if false;
+    }
+
+    // ---- Marriage Aids (Fund Manager ONLY) ----
+    match /marriage_aids/{aidId} {
+      allow get: if isValidId(aidId) && isFundManager();
+      allow list: if isFundManager();
+      allow create, update: if isValidId(aidId) && isFundManager() && isValidMarriageAid(incoming());
+      allow delete: if isValidId(aidId) && isFundManager();
+    }
+
+    // ---- Expenses (Fund Manager ONLY) ----
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isFundManager();
+      allow list: if isFundManager();
+      allow create, update: if isValidId(expenseId) && isFundManager() && isValidExpense(incoming());
+      allow delete: if isValidId(expenseId) && isFundManager();
+    }
+
+    // ---- Cash Transactions (Fund Manager ONLY) ----
+    match /cash_transactions/{txId} {
+      allow get: if isValidId(txId) && isFundManager();
+      allow list: if isFundManager();
+      allow create, update: if isValidId(txId) && isFundManager() && isValidCashTransaction(incoming());
+      allow delete: if isValidId(txId) && isFundManager();
+    }
+
+    // ---- Financial Transactions (Idempotency - Fund Manager ONLY) ----
+    match /financial_transactions/{txId} {
+      allow get: if isValidId(txId) && isFundManager();
+      allow list: if isFundManager();
+      allow create: if isValidId(txId) && isFundManager();
+    }
+
+    // ---- Fund Settings ----
+    match /fund_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId != 'bootstrap_lock' && isActiveUser();
+      allow list: if isActiveUser();
+      allow create, update: if isValidId(settingId) && settingId != 'bootstrap_lock' && isFundManager();
+    }
+
+    // ---- Audit Logs (Append-only) ----
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isFundManager();
+      allow list: if isFundManager();
+      allow create: if isValidId(logId)
+        && isActiveUser()
+        && incoming().keys().hasAll(['action', 'performedByUid', 'performedByRole'])
+        && isValidString(incoming().action, 120)
+        && incoming().performedByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---- Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isActiveUser() && (isFundManager() || existing().recipient_user_id == request.auth.uid);
+      allow list: if isActiveUser() && (isFundManager() || resource.data.recipient_user_id == request.auth.uid);
+      allow create: if isValidId(notificationId) && isActiveUser() && isValidNotification(incoming());
+      allow update: if isValidId(notificationId) && isActiveUser() && (isFundManager() || existing().recipient_user_id == request.auth.uid);
+      allow delete: if isValidId(notificationId) && isFundManager();
+    }
+
+    // ---- Notification Rate Limits ----
+    match /notification_rate_limits/{limitId} {
+      allow get: if isValidId(limitId) && isActiveUser();
+      allow create, update: if isValidId(limitId) && isActiveUser();
+    }
+
+    // ---- Custom Permissions ----
+    match /custom_permissions/{permId} {
+      allow get: if isValidId(permId) && isActiveUser();
+      allow list: if isActiveUser();
+      allow create, update, delete: if isValidId(permId) && isFundManager();
+    }
+
+    // ---- Counters ----
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isActiveUser();
+      allow create, update: if isValidId(counterId) && isFundManager();
+    }
+  }
+}

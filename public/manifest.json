@@ -1,0 +1,40 @@
+{
+  "name": "صندوق الإشراف – ذوي محسن",
+  "short_name": "صندوق الإشراف",
+  "description": "نظام إداري ومالي متكامل لإدارة صندوق الإشراف العائلي (ذوي محسن)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F7FA",
+  "theme_color": "#123B70",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["finance", "business", "productivity"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "الرئيسية",
+      "short_name": "الرئيسية",
+      "description": "الذهاب إلى لوحة التحكم",
+      "url": "/dashboard",
+      "icons": [{ "src": "/favicon.svg", "sizes": "192x192" }]
+    },
+    {
+      "name": "الأعضاء",
+      "short_name": "الأعضاء",
+      "description": "إدارة أعضاء الصندوق",
+      "url": "/members",
+      "icons": [{ "src": "/favicon.svg", "sizes": "192x192" }]
+    }
+  ],
+  "prefer_related_applications": false
+}

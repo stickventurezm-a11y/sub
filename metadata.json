@@ -1,0 +1,8 @@
+{
+  "name": "صندوق الإشراف – ذوي محسن",
+  "description": "نظام إداري ومالي متكامل لإدارة الصندوق العائلي، الأعضاء، المجموعات، الاشتراكات، القطات، معونة الزواج، والتقارير المالية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

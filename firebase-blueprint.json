@@ -1,0 +1,388 @@
+{
+  "entities": {
+    "SystemUser": {
+      "title": "SystemUser",
+      "description": "Authenticated application user with RBAC role and page permissions.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 64 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["مدير الصندوق", "رئيس المجموعة", "مسؤول القطات"] },
+        "group_id": { "type": "string", "maxLength": 128 },
+        "group_name": { "type": "string", "maxLength": 120 },
+        "permissions": { "type": "array" },
+        "status": { "type": "string", "enum": ["نشط", "معطل"] },
+        "linked_member_id": { "type": "string", "maxLength": 128 },
+        "linked_member_name": { "type": "string", "maxLength": 120 },
+        "sessions_revoked_at": { "type": "string", "format": "date-time" },
+        "password_hash": { "type": "string", "maxLength": 128 },
+        "must_change_password": { "type": "boolean" }
+      },
+      "required": ["name", "username", "role", "permissions", "status"]
+    },
+    "Group": {
+      "title": "Group",
+      "description": "Family fund group with assigned leader.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "leader_id": { "type": "string", "maxLength": 128 },
+        "leader_user_id": { "type": "string", "maxLength": 128 },
+        "leader_name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["نشط", "مؤرشفة"] }
+      },
+      "required": ["name"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Registered family fund member.",
+      "type": "object",
+      "properties": {
+        "serial": { "type": "number" },
+        "name": { "type": "string", "maxLength": 120 },
+        "national_id": { "type": "string", "maxLength": 32 },
+        "birth_date": { "type": "string", "maxLength": 32 },
+        "group_id": { "type": "string", "maxLength": 128 },
+        "group_name": { "type": "string", "maxLength": 120 },
+        "member_status": { "type": "string", "enum": ["نشط", "موقوف"] },
+        "subscription_status": { "type": "string", "enum": ["مسدد", "متأخر", "مسدد جزئياً"] },
+        "phone": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["serial", "name", "national_id", "group_id", "member_status"]
+    },
+    "MemberDirectoryEntry": {
+      "title": "MemberDirectoryEntry",
+      "description": "Lightweight non-sensitive member lookup entry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "group_id": { "type": "string", "maxLength": 128 },
+        "group_name": { "type": "string", "maxLength": 120 },
+        "member_status": { "type": "string", "enum": ["نشط", "موقوف"] },
+        "is_eligible": { "type": "boolean" }
+      },
+      "required": ["name", "group_id", "member_status"]
+    },
+    "YearConfig": {
+      "title": "YearConfig",
+      "description": "Annual subscription and founding fee configuration.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "number" },
+        "founding_fee": { "type": "number" },
+        "monthly_fee": { "type": "number" },
+        "months_count": { "type": "number" },
+        "status": { "type": "string", "enum": ["نشطة", "مغلقة", "قادمة"] },
+        "is_current": { "type": "boolean" },
+        "calendar_type": { "type": "string", "enum": ["هجري", "ميلادي"] }
+      },
+      "required": ["year", "founding_fee", "monthly_fee", "months_count"]
+    },
+    "MemberYearSubscription": {
+      "title": "MemberYearSubscription",
+      "description": "Member subscription grid for a given year.",
+      "type": "object",
+      "properties": {
+        "member_id": { "type": "string", "maxLength": 128 },
+        "year": { "type": "number" },
+        "founding_status": { "type": "string" },
+        "founding_paid_halalas": { "type": "number" },
+        "months": { "type": "array" },
+        "month_paid_halalas": { "type": "array" }
+      },
+      "required": ["member_id", "year"]
+    },
+    "Due": {
+      "title": "Due",
+      "description": "Individual due record in halalas.",
+      "type": "object",
+      "properties": {
+        "member_id": { "type": "string", "maxLength": 128 },
+        "group_id": { "type": "string", "maxLength": 128 },
+        "year": { "type": "number" },
+        "type": { "type": "string", "enum": ["founding", "monthly"] },
+        "amount_due_halalas": { "type": "number" },
+        "amount_paid_halalas": { "type": "number" },
+        "amount_remaining_halalas": { "type": "number" },
+        "original_amount_due_halalas": { "type": "number" },
+        "fee_adjusted_at": { "type": "string", "maxLength": 64 },
+        "fee_adjustment_reason": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["paid", "overdue", "partial", "upcoming"] }
+      },
+      "required": ["member_id", "group_id", "year", "type", "status"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Recorded member payment or documented reversal entry.",
+      "type": "object",
+      "properties": {
+        "receipt_number": { "type": "string", "maxLength": 40 },
+        "entry_type": { "type": "string", "enum": ["payment", "reversal"] },
+        "is_reversed": { "type": "boolean" },
+        "reversed_by_uid": { "type": "string", "maxLength": 128 },
+        "reversed_by_name": { "type": "string", "maxLength": 120 },
+        "reversal_reason": { "type": "string", "maxLength": 500 },
+        "reversal_payment_id": { "type": "string", "maxLength": 128 },
+        "reversed_payment_id": { "type": "string", "maxLength": 128 },
+        "member_id": { "type": "string", "maxLength": 128 },
+        "group_id": { "type": "string", "maxLength": 128 },
+        "year": { "type": "number" },
+        "amount_halalas": { "type": "number" },
+        "allocations": { "type": "array" },
+        "payment_method": { "type": "string" },
+        "date": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string" },
+        "recorded_by_uid": { "type": "string", "maxLength": 128 },
+        "recorded_by_name": { "type": "string", "maxLength": 120 },
+        "cash_transaction_id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["member_id", "year", "amount_halalas", "date"]
+    },
+    "Qitta": {
+      "title": "Qitta",
+      "description": "Shared family contribution pool (financially isolated from general fund).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "bill_date": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "total_amount_halalas": { "type": "number" },
+        "collected_amount_halalas": { "type": "number" },
+        "remaining_amount_halalas": { "type": "number" },
+        "distribution_mode": { "type": "string", "enum": ["equal", "custom"] },
+        "status": { "type": "string", "enum": ["قيد التحصيل", "مكتملة السداد", "ملغاة", "مكتملة", "جديدة"] },
+        "participants": { "type": "array" },
+        "cancellation_reason": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["name", "total_amount_halalas", "status", "participants"]
+    },
+    "QittaPayment": {
+      "title": "QittaPayment",
+      "description": "Immutable payment installment record for a Qitta participant.",
+      "type": "object",
+      "properties": {
+        "receipt_number": { "type": "string", "maxLength": 40 },
+        "qitta_id": { "type": "string", "maxLength": 128 },
+        "qitta_name_snapshot": { "type": "string", "maxLength": 160 },
+        "member_id": { "type": "string", "maxLength": 128 },
+        "member_name_snapshot": { "type": "string", "maxLength": 120 },
+        "group_id": { "type": "string", "maxLength": 128 },
+        "amount_halalas": { "type": "number" },
+        "share_amount_halalas_snapshot": { "type": "number" },
+        "paid_before_halalas_snapshot": { "type": "number" },
+        "remaining_after_halalas_snapshot": { "type": "number" },
+        "payment_date": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "recorded_by_uid": { "type": "string", "maxLength": 128 },
+        "recorded_by_name": { "type": "string", "maxLength": 120 },
+        "idempotency_key": { "type": "string", "maxLength": 160 },
+        "entry_type": { "type": "string", "enum": ["payment", "reversal"] }
+      },
+      "required": ["receipt_number", "qitta_id", "member_id", "amount_halalas", "payment_date", "recorded_by_uid", "idempotency_key"]
+    },
+    "QittaTransaction": {
+      "title": "QittaTransaction",
+      "description": "Idempotency lock document for Qitta operations.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["qitta_create", "qitta_payment"] },
+        "qitta_id": { "type": "string", "maxLength": 128 },
+        "idempotency_key": { "type": "string", "maxLength": 160 },
+        "performed_by_uid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["type", "qitta_id", "idempotency_key", "performed_by_uid"]
+    },
+    "MarriageAid": {
+      "title": "MarriageAid",
+      "description": "Marriage aid disbursement record.",
+      "type": "object",
+      "properties": {
+        "member_id": { "type": "string", "maxLength": 128 },
+        "amount_halalas": { "type": "number" },
+        "status": { "type": "string", "enum": ["مستحقة", "تم الصرف", "قيد الانتظار"] }
+      },
+      "required": ["member_id", "amount_halalas", "status"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Fund expense record.",
+      "type": "object",
+      "properties": {
+        "operation_number": { "type": "string", "maxLength": 64 },
+        "year": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "amount_halalas": { "type": "number" },
+        "date": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["operation_number", "year", "title", "amount_halalas", "date"]
+    },
+    "CashTransaction": {
+      "title": "CashTransaction",
+      "description": "Unified cash ledger entry.",
+      "type": "object",
+      "properties": {
+        "direction": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "maxLength": 64 },
+        "amount_halalas": { "type": "number" },
+        "date": { "type": "string", "maxLength": 32 },
+        "year": { "type": "number" },
+        "source_type": { "type": "string", "maxLength": 64 },
+        "source_id": { "type": "string", "maxLength": 128 },
+        "idempotency_key": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["direction", "category", "amount_halalas", "date", "year"]
+    },
+    "FinancialTransaction": {
+      "title": "FinancialTransaction",
+      "description": "Idempotency ledger record.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "maxLength": 64 },
+        "idempotency_key": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["type"]
+    },
+    "FundSettings": {
+      "title": "FundSettings",
+      "description": "Global fund settings document.",
+      "type": "object",
+      "properties": {
+        "fund_name": { "type": "string", "maxLength": 120 },
+        "sub_name": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "maxLength": 24 },
+        "city": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["fund_name", "currency"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 120 },
+        "performed_by_uid": { "type": "string", "maxLength": 128 },
+        "performed_by_name": { "type": "string", "maxLength": 120 },
+        "performed_by_role": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["action", "performed_by_uid"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped notification.",
+      "type": "object",
+      "properties": {
+        "recipient_user_id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 200 },
+        "read": { "type": "boolean" }
+      },
+      "required": ["recipient_user_id", "type", "title"]
+    },
+    "CustomPermission": {
+      "title": "CustomPermission",
+      "description": "Custom permission definition.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 120 },
+        "isSystem": { "type": "boolean" }
+      },
+      "required": ["key", "name"]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Atomic sequence counter.",
+      "type": "object",
+      "properties": {
+        "value": { "type": "number" }
+      },
+      "required": ["value"]
+    }
+  },
+  "firestore": {
+    "/system_users/{userId}": {
+      "schema": { "$ref": "#/entities/SystemUser" },
+      "description": "System users and RBAC profiles."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/Group" },
+      "description": "Family fund groups."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Fund members."
+    },
+    "/member_directory/{memberId}": {
+      "schema": { "$ref": "#/entities/MemberDirectoryEntry" },
+      "description": "Directory lookup entries for members."
+    },
+    "/year_configs/{yearId}": {
+      "schema": { "$ref": "#/entities/YearConfig" },
+      "description": "Financial year fee configurations."
+    },
+    "/member_subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/MemberYearSubscription" },
+      "description": "Member subscriptions per year."
+    },
+    "/dues/{dueId}": {
+      "schema": { "$ref": "#/entities/Due" },
+      "description": "Member dues."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Payment records."
+    },
+    "/qittat/{qittaId}": {
+      "schema": { "$ref": "#/entities/Qitta" },
+      "description": "Qittat pools."
+    },
+    "/qitta_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/QittaPayment" },
+      "description": "Immutable independent Qitta payment ledger."
+    },
+    "/qitta_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/QittaTransaction" },
+      "description": "Idempotency locks for Qittat operations."
+    },
+    "/marriage_aids/{aidId}": {
+      "schema": { "$ref": "#/entities/MarriageAid" },
+      "description": "Marriage aid records."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Expense records."
+    },
+    "/cash_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CashTransaction" },
+      "description": "Unified cash ledger transactions."
+    },
+    "/financial_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinancialTransaction" },
+      "description": "Idempotency financial transactions."
+    },
+    "/fund_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/FundSettings" },
+      "description": "Fund global settings."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit logs."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    },
+    "/custom_permissions/{permId}": {
+      "schema": { "$ref": "#/entities/CustomPermission" },
+      "description": "Custom permissions."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Sequential counters."
+    }
+  }
+}

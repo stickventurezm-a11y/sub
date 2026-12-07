@@ -1,0 +1,357 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Cairo', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    --font-body: 'IBM Plex Sans Arabic', 'Cairo', system-ui, -apple-system, sans-serif;
+
+    /* Brand Palette */
+    --color-royal: #123B70;
+    --color-royal-dark: #0E2F5A;
+    --color-primary: #2878C8;
+    --color-primary-hover: #1E63AC;
+    --color-medium: #4A90D9;
+    --color-ice: #EAF3FC;
+
+    /* Surfaces & Neutrals */
+    --color-canvas: #F5F7FA;
+    --color-surface: #FFFFFF;
+    --color-surface-subtle: #F8FAFC;
+    --color-border: #E2E8F0;
+
+    /* Typography Hierarchy (WCAG AA compliant on light backgrounds) */
+    --color-text: #172B45;
+    --color-muted: #4A5568;
+    --color-muted-light: #5A687A;
+
+    /* Semantic Status Colors */
+    --color-success: #16A36A;
+    --color-warning: #C67B1B;
+    --color-warning-bright: #E99A35;
+    --color-danger: #DC5555;
+
+    /* Safe Area Insets (Capacitor Android/iOS + notched phones) */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+
+  html {
+    font-family: var(--font-body);
+    direction: rtl;
+    overflow-x: clip;
+    background-color: var(--color-canvas);
+    color: var(--color-text);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-text);
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  input,
+  select,
+  textarea {
+    color: var(--color-text);
+    font-family: inherit;
+    scroll-margin-top: 5rem;
+    scroll-margin-bottom: 6rem;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #5A687A;
+    opacity: 0.75;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background-color: #F1F5F9;
+    color: #5A687A;
+    border-color: #CBD5E1;
+    cursor: not-allowed;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid rgba(40, 120, 200, 0.55);
+    outline-offset: 2px;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: #2878C8;
+    box-shadow: 0 0 0 3px rgba(40, 120, 200, 0.14);
+  }
+
+  select option {
+    background-color: #FFFFFF;
+    color: #172B45;
+  }
+}
+
+/* Numeric alignment across tables, KPIs, and dates */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Design System Utility Classes */
+.ds-card {
+  background-color: var(--color-surface);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(18, 59, 112, 0.04);
+}
+
+.ds-input {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  border-radius: 0.75rem;
+  border: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+  color: #172B45;
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ds-input:focus {
+  background-color: #FFFFFF;
+  border-color: #2878C8;
+}
+
+@layer utilities {
+  /* Safe-Area Helpers for Capacitor Android/iOS */
+  .pt-safe {
+    padding-top: var(--safe-top);
+  }
+
+  .pb-safe {
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .px-safe {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
+}
+
+/* Main content container breathing room + safe-area insets */
+.shell-main-pad {
+  padding-top: 1rem;
+  padding-left: max(1rem, var(--safe-left));
+  padding-right: max(1rem, var(--safe-right));
+  padding-bottom: calc(6rem + var(--safe-bottom));
+}
+
+@media (min-width: 640px) {
+  .shell-main-pad {
+    padding-top: 1.5rem;
+    padding-left: max(1.5rem, var(--safe-left));
+    padding-right: max(1.5rem, var(--safe-right));
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell-main-pad {
+    padding-bottom: 2rem;
+  }
+}
+
+/* Mobile & Galaxy A71 Landscape Short-Viewport Protection */
+@media (max-height: 500px) and (orientation: landscape) {
+  .landscape-compact-header {
+    position: relative !important;
+  }
+  .landscape-compact-nav {
+    bottom: max(0.375rem, var(--safe-bottom)) !important;
+    left: max(0.75rem, var(--safe-left)) !important;
+    right: max(0.75rem, var(--safe-right)) !important;
+  }
+  .landscape-compact-nav > div {
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
+  }
+  .landscape-compact-nav [role="tab"] {
+    min-height: 40px;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+  .landscape-compact-main {
+    padding-bottom: calc(4.75rem + var(--safe-bottom)) !important;
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #C2D0E0;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #2878C8;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: #123B70;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: #C2D0E0 #F5F7FA;
+  }
+
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  }
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile WebView ergonomic text-selection behavior */
+* {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+input,
+textarea,
+pre,
+code,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  user-select: text;
+}
+
+/* Print Styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+  .print-only-area {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+/* Animations */
+@keyframes slide-down {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes fade-in-scale {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-down {
+  animation: slide-down 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in-scale {
+  animation: fade-in-scale 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out forwards;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
